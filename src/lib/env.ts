@@ -9,7 +9,11 @@ function normalizeSupabaseUrl(raw: string | undefined): string {
 
 export const env = {
   supabaseUrl: normalizeSupabaseUrl(import.meta.env.VITE_SUPABASE_URL),
-  supabasePublishableKey: (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '').trim(),
+  supabasePublishableKey: (
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+    import.meta.env.VITE_SUPABASE_ANON_KEY ??
+    ''
+  ).trim(),
 }
 
 export const isSupabaseConfigured =

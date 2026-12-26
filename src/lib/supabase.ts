@@ -2,24 +2,19 @@ import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import { env, isSupabaseConfigured } from './env'
 
-if (!isSupabaseConfigured) {
-  throw new Error(
-    'Missing Supabase configuration. Copy .env.example to .env.local and set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY.'
-  )
-}
+// Safe placeholder URL only used if env vars are missing so React can mount
+// and display a clear configuration screen instead of a blank page.
+const clientUrl = isSupabaseConfigured ? env.supabaseUrl : 'https://placeholder.invalid'
+const clientKey = isSupabaseConfigured ? env.supabasePublishableKey : 'missing-key'
 
-export const supabase = createClient<Database>(
-  env.supabaseUrl,
-  env.supabasePublishableKey,
-  {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true,
-      detectSessionInUrl: true,
-      storageKey: 'ssv-intern-hub-auth',
-    },
-  }
-)
+export const supabase = createClient<Database>(clientUrl, clientKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+    storageKey: 'ssv-intern-hub-auth',
+  },
+})
 
 export const STORAGE_BUCKETS = {
   INTERN_DOCUMENTS: 'intern-documents',

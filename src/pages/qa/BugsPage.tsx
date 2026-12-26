@@ -378,11 +378,35 @@ export function BugsPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-slate-50 rounded-lg p-3 border border-slate-200">
-              <div><p className="font-semibold text-slate-800">Steps to Reproduce</p><p className="mt-1 whitespace-pre-wrap text-slate-600">{selectedBug.steps_to_reproduce}</p></div>
-              <div className="space-y-2">
-                <div><p className="font-semibold text-slate-800">Expected</p><p className="text-slate-600">{selectedBug.expected_result}</p></div>
-                <div><p className="font-semibold text-slate-800">Actual</p><p className="text-slate-600">{selectedBug.actual_result}</p></div>
+            <div className="bg-slate-50 rounded-lg p-3.5 border border-slate-200 space-y-3">
+              <div>
+                <p className="font-semibold text-slate-800">Description</p>
+                <p className="mt-1 whitespace-pre-wrap text-slate-700 leading-relaxed">
+                  {selectedBug.description || '—'}
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-3 border-t border-slate-200/80">
+                <div>
+                  <p className="font-semibold text-slate-800">Steps to Reproduce</p>
+                  <p className="mt-1 whitespace-pre-wrap text-slate-600">{selectedBug.steps_to_reproduce}</p>
+                </div>
+                <div className="space-y-2">
+                  <div>
+                    <p className="font-semibold text-slate-800">Expected</p>
+                    <p className="text-slate-600">{selectedBug.expected_result}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-slate-800">Actual</p>
+                    <p className="text-slate-600">{selectedBug.actual_result}</p>
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-x-5 gap-y-1 pt-2 border-t border-slate-200/80 text-[11px] text-slate-500">
+                <span><strong className="text-slate-700">Reported by:</strong> {dirMap.get(selectedBug.reported_by) ?? 'Member'}</span>
+                <span><strong className="text-slate-700">Reported:</strong> {formatRelativeDateTime(selectedBug.reported_at)}</span>
+                {selectedBug.browser && <span><strong className="text-slate-700">Browser:</strong> {selectedBug.browser}</span>}
+                {selectedBug.operating_system && <span><strong className="text-slate-700">OS / Device:</strong> {selectedBug.operating_system}</span>}
+                {selectedBug.device && <span><strong className="text-slate-700">Device:</strong> {selectedBug.device}</span>}
               </div>
             </div>
 

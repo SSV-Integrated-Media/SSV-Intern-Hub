@@ -35,12 +35,38 @@ export async function uploadPrivateFile(
   path: string,
   file: File
 ): Promise<{ path: string | null; error: string | null }> {
-  const { error } = await supabase.storage.from(bucket).upload(path, file, {
-    upsert: true,
-    contentType: file.type || undefined,
-  })
-  if (error) return { path: null, error: error.message }
-  return { path, error: null }
+  try {
+    // Buffer into memory first to prevent Chrome ERR_UPLOAD_FILE_CHANGED / Failed to fetch
+    const bytes = await file.arrayBuffer()
+    const options = {
+      upsert: true,
+      contentType: file.type || 'application/octet-stream',
+    }
+
+    let result = await supabase.storage.from(bucket).upload(path, bytes, options)
+
+    // Retry once on transient network drop ("Failed to fetch")
+    if (result.error && /failed to fetch|network/i.test(result.error.message)) {
+      await new Promise((r) => setTimeout(r, 600))
+      result = await supabase.storage.from(bucket).upload(path, bytes, options)
+    }
+
+    if (result.error) {
+      const msg = /failed to fetch/i.test(result.error.message)
+        ? 'Could not reach Supabase Storage to upload the file. Check your internet connection or try removing the attachment and resubmitting.'
+        : result.error.message
+      return { path: null, error: msg }
+    }
+    return { path, error: null }
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : 'File upload failed.'
+    return {
+      path: null,
+      error: /failed to fetch/i.test(raw)
+        ? 'Network error while uploading file. Please check your connection and try again.'
+        : raw,
+    }
+  }
 }
 
 export async function getPrivateSignedUrl(

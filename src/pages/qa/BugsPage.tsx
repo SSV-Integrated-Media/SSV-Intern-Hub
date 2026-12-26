@@ -39,6 +39,7 @@ export function BugsPage() {
   const [feedback, setFeedback] = useState<string | null>(null)
 
   const [createOpen, setCreateOpen] = useState(false)
+  const [modalError, setModalError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [screenshotFile, setScreenshotFile] = useState<File | null>(null)
   const [form, setForm] = useState({
@@ -126,15 +127,30 @@ export function BugsPage() {
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault()
-    if (!user || !form.project_id) return
+    if (!user || !form.project_id) {
+      setModalError('Please select a project.')
+      return
+    }
     setSaving(true)
     setError(null)
+    setModalError(null)
     try {
       let screenshotPath: string | null = null
       if (screenshotFile) {
+        if (screenshotFile.size > 50 * 1024 * 1024) {
+          setModalError('Attachment exceeds the 50 MB limit.')
+          return
+        }
         const safeName = screenshotFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')
-        const res = await uploadPrivateFile(STORAGE_BUCKETS.BUG_EVIDENCE, `${user.id}/${Date.now()}-${safeName}`, screenshotFile)
-        if (res.error) return setError(res.error)
+        const res = await uploadPrivateFile(
+          STORAGE_BUCKETS.BUG_EVIDENCE,
+          `${user.id}/${Date.now()}-${safeName}`,
+          screenshotFile
+        )
+        if (res.error) {
+          setModalError(res.error)
+          return
+        }
         screenshotPath = res.path
       }
       const { error: iErr } = await supabase.from('bugs').insert({
@@ -156,12 +172,21 @@ export function BugsPage() {
         operating_system: form.operating_system.trim() || null,
         screenshot_path: screenshotPath,
       })
-      if (iErr) return setError(iErr.message)
+      if (iErr) {
+        const msg = /failed to fetch/i.test(iErr.message)
+          ? 'Could not reach Supabase to save the bug report. Check your connection and try again.'
+          : iErr.message
+        setModalError(msg)
+        return
+      }
       setFeedback(`Bug "${form.title}" reported successfully.`)
       setCreateOpen(false)
       setScreenshotFile(null)
+      setModalError(null)
       setForm({ project_id: '', task_id: '', module: '', title: '', description: '', steps_to_reproduce: '', expected_result: '', actual_result: '', severity: 'medium', priority: 'medium', assigned_to: '', browser: '', device: '', operating_system: '' })
       await load()
+    } catch (err) {
+      setModalError(err instanceof Error ? err.message : 'Unexpected error while submitting bug.')
     } finally {
       setSaving(false)
     }
@@ -208,7 +233,7 @@ export function BugsPage() {
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" leftIcon={<RefreshCw className="h-3.5 w-3.5" />} isLoading={loading} onClick={() => void load()}>Refresh</Button>
-          <Button size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => setCreateOpen(true)}>Report Bug</Button>
+          <Button size="sm" leftIcon={<Plus className="h-3.5 w-3.5" />} onClick={() => { setModalError(null); setCreateOpen(true) }}>Report Bug</Button>
         </div>
       </div>
 
@@ -267,8 +292,9 @@ export function BugsPage() {
       </Card>
 
       {/* Report Bug Modal */}
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Report New Bug" size="xl">
+      <Modal open={createOpen} onClose={() => { setCreateOpen(false); setModalError(null) }} title="Report New Bug" size="xl">
         <form onSubmit={(e) => void handleCreate(e)} className="space-y-4">
+          {modalError && <Alert tone="danger" title="Submission failed">{modalError}</Alert>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <label className="block text-sm font-medium text-slate-700">Project *</label>

@@ -31,3 +31,16 @@ All frontend database operations go through `src/lib/supabase.ts` using only `VI
   ```
 - **Responses:** `201 Created` `{ user: { id, email, full_name, role } }`, `400` validation error, `401` missing/invalid token, `403` non-admin caller.
 - **Side Effects:** Creates confirmed Auth user, updates `profiles`, sets `user_roles`, logs `account.created` to `audit_logs`.
+
+## Edge Function: `delete-user`
+- **Path:** `POST /functions/v1/delete-user`
+- **Source:** `supabase/functions/delete-user/index.ts`
+- **Auth:** `verify_jwt: true` + server-side check requiring caller `role = 'admin'` in `public.user_roles`
+- **Body:**
+  ```json
+  {
+    "user_id": "uuid"
+  }
+  ```
+- **Responses:** `200 OK` `{ deleted: true, user_id, email, full_name }`, `400` validation error / self-delete / last remaining admin, `401` missing/invalid token, `403` non-admin caller, `404` member not found, `409` linked `ON DELETE RESTRICT` records exist (deactivate instead).
+- **Side Effects:** Deletes Auth user (cascading to `profiles`, `user_roles`, assignments, attendance, and logs) and logs `account.deleted` to `audit_logs`.

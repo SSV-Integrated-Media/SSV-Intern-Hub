@@ -13,7 +13,7 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_<key>
 
 ## 3. Supabase Project Setup
 1. Apply migrations in order (`supabase/migrations/20261226000001_*.sql` through `000006_*.sql`).
-2. Verify Edge Function `provision-user` is deployed with `verify_jwt: true`.
+2. Verify Edge Functions `provision-user` and `delete-user` (`supabase/functions/delete-user/index.ts`) are deployed with `verify_jwt: true`.
 3. Confirm all 9 storage buckets remain `public = false`.
 4. **Supabase Auth Settings:**
    - Configure **Site URL** and **Redirect URLs** for your production HTTPS domain.

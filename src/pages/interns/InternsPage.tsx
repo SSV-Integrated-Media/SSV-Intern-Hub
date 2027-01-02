@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Plus, RefreshCw, Search, UserCheck, UserX } from 'lucide-react'
+import { Plus, RefreshCw, Search, Trash2, UserCheck, UserX } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardContent } from '@/components/ui/Card'
 import { Alert, EmptyState } from '@/components/ui/Feedback'
 import { Input } from '@/components/ui/Input'
-import { Modal } from '@/components/ui/Modal'
+import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import { useAuth } from '@/context/AuthContext'
 import { formatDate } from '@/lib/cn'
 import { statusLabel, statusTone } from '@/lib/constants'
@@ -15,8 +15,34 @@ import type { AppRole, DepartmentRow, ProfileRow, UserRoleRow } from '@/types/da
 
 const ROLE_OPTIONS: AppRole[] = ['developer', 'tester', 'intern', 'mentor', 'admin']
 
+async function extractFunctionError(fnErr: unknown, data: unknown): Promise<string> {
+  if (data && typeof data === 'object' && 'error' in data && typeof data.error === 'string') {
+    return data.error
+  }
+  if (fnErr && typeof fnErr === 'object') {
+    const errObj = fnErr as { name?: string; message?: string; context?: Response }
+    if (errObj.context && typeof errObj.context.json === 'function') {
+      try {
+        const body = (await errObj.context.clone().json()) as { error?: string; message?: string }
+        if (body?.error) return body.error
+        if (body?.message) return body.message
+      } catch {
+        // Fall through to status / generic message
+      }
+      if (errObj.context.status === 404) {
+        return "The 'delete-user' Edge Function is not deployed on Supabase yet. Deploy supabase/functions/delete-user/index.ts to enable permanent member deletion."
+      }
+    }
+    if (errObj.name === 'FunctionsFetchError') {
+      return "Could not reach the 'delete-user' Edge Function. Verify it is deployed on Supabase (supabase/functions/delete-user/index.ts) and try again."
+    }
+    if (errObj.message) return errObj.message
+  }
+  return 'Failed to delete member.'
+}
+
 export function InternsPage() {
-  const { role: myRole } = useAuth()
+  const { role: myRole, user: currentUser } = useAuth()
   const isAdmin = myRole === 'admin'
   const [profiles, setProfiles] = useState<ProfileRow[]>([])
   const [roles, setRoles] = useState<UserRoleRow[]>([])
@@ -29,6 +55,8 @@ export function InternsPage() {
 
   const [createOpen, setCreateOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<ProfileRow | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ProfileRow | null>(null)
+  const [deleting, setDeleting] = useState(false)
   const [saving, setSaving] = useState(false)
 
   // Provision form
@@ -194,6 +222,31 @@ export function InternsPage() {
     await load()
   }
 
+  const handleDeleteMember = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    setError(null)
+    setFeedback(null)
+    try {
+      const { data, error: fnErr } = await supabase.functions.invoke('delete-user', {
+        body: { user_id: deleteTarget.id },
+      })
+      if (fnErr || data?.error) {
+        setError(await extractFunctionError(fnErr, data))
+        setDeleteTarget(null)
+        return
+      }
+      setFeedback(`Permanently deleted ${deleteTarget.full_name} (${deleteTarget.email}).`)
+      setDeleteTarget(null)
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete member.')
+      setDeleteTarget(null)
+    } finally {
+      setDeleting(false)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -310,6 +363,16 @@ export function InternsPage() {
                             >
                               {p.status === 'active' ? <UserX className="h-3.5 w-3.5 text-rose-600" /> : <UserCheck className="h-3.5 w-3.5 text-emerald-600" />}
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(p)}
+                              disabled={p.id === currentUser?.id}
+                              title={p.id === currentUser?.id ? 'You cannot delete your own account' : 'Delete member'}
+                              aria-label={`Delete ${p.full_name}`}
+                              className="inline-flex h-7 items-center rounded border border-rose-200 px-2 text-[11px] font-medium text-rose-600 hover:bg-rose-50 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
                           </>
                         )}
                       </td>
@@ -389,6 +452,20 @@ export function InternsPage() {
           </div>
         </form>
       </Modal>
+
+      {/* Delete Confirmation Dialog */}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleting) setDeleteTarget(null)
+        }}
+        onConfirm={() => void handleDeleteMember()}
+        title={`Delete ${deleteTarget?.full_name ?? 'member'}?`}
+        message={`This permanently deletes ${deleteTarget?.full_name ?? 'this member'} (${deleteTarget?.email ?? ''}) and removes their login credentials. Their assignments, attendance, and daily logs will also be deleted. If they have created tasks, bugs, evaluations, or announcements, deactivate the account instead to preserve history.`}
+        confirmLabel="Delete Member"
+        tone="danger"
+        loading={deleting}
+      />
     </div>
   )
 }

@@ -6,7 +6,7 @@
 
 ## Provisioning Team Accounts (`/interns`)
 - Click **Add Intern / Member** to create Developer (3), Tester (2), or additional accounts securely via the `provision-user` Edge Function.
-- Edit profiles, assign Intern IDs/departments/skills, change roles, or activate/deactivate accounts.
+- Edit profiles, assign Intern IDs/departments/skills, change roles, activate/deactivate, or permanently delete accounts (via the `delete-user` Edge Function; members with created tasks, bugs, test cases, evaluations, or announcements should be deactivated instead to preserve history).
 
 ## Managing Delivery & QA
 - **Projects (`/projects`):** Create projects, assign multiple developers & testers, manage milestones, monitor real task-derived progress.
